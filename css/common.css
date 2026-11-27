@@ -1,0 +1,44 @@
+/* 元のデザイン（紙白と墨・Zen Kaku Gothic New）を引き継いだ共通スタイル */
+:root{color-scheme:light dark;--bg:light-dark(#f6f4ef,#16171a);--card:light-dark(#fffdf8,#1f2125);--ink:light-dark(#1d1e20,#ecebe7);--mute:light-dark(#6b6a66,#a3a29d);--line:light-dark(#dcd8cf,#34363b);--stage:#e9e6df;--acc:#2f5f8a;--ok:#3a8a5a;--ng:#c8402c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+.wrap{max-width:880px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px) 64px}
+.wrap.wide{max-width:1180px}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.15;margin:0 0 12px;text-wrap:balance;font-weight:700}
+h2{font-size:21px;margin:0 0 10px}
+h3{font-size:16px;margin:14px 0 6px}
+p{margin:0 0 12px;max-width:66ch}
+.mute{color:var(--mute);font-size:14px}
+.hidden{display:none!important}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+label.f{display:flex;flex-direction:column;font-size:14px;color:var(--mute);gap:4px}
+input[type=text],input[type=number],input[type=password],select,textarea{font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+input[type=text],input[type=number],input[type=password],select{min-width:160px}
+textarea{width:100%;min-height:96px;line-height:1.5}
+.btn{font:inherit;font-size:16px;font-weight:700;min-height:48px;padding:0 24px;border-radius:999px;border:0;background:var(--acc);color:#fff;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line);font-weight:500}
+.btn.sm{min-height:36px;padding:0 14px;font-size:14px}
+.btn:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.stage{position:relative;background:var(--stage);border-radius:22px;aspect-ratio:4/3;max-height:58vh;margin:0 auto;width:100%;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.hint{position:absolute;left:12px;bottom:10px;font-size:13px;color:#6b6a66;pointer-events:none}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}
+.q{font-size:clamp(18px,2.6vw,22px);font-weight:500;text-align:center;margin:18px 0 12px}
+.q b{color:var(--acc)}
+.likert{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.lk{min-height:56px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:20px;font-weight:700;cursor:pointer}
+.lk:hover:not(:disabled){border-color:var(--acc)}
+.lk:disabled{opacity:.35;cursor:default}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:6px}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:4px 0 14px}
+.prog i{display:block;height:100%;background:var(--acc);width:0;transition:width .3s}
+.top{display:flex;justify-content:space-between;font-size:14px;color:var(--mute);gap:8px;flex-wrap:wrap}
+.segs{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:26px;background:var(--line)}
+.seg{font:inherit;font-size:15px;font-weight:500;min-height:42px;padding:0 18px;border-radius:999px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.seg[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:700}
+.center{text-align:center}
+.center p{margin-left:auto;margin-right:auto}
+.err{color:var(--ng)}
+@media(max-width:600px){.lk{min-height:50px;font-size:17px}.likert{gap:4px}}
+@media(prefers-reduced-motion:reduce){.prog i{transition:none}}

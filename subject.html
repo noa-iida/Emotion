@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ロボットの動きの評価</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="css/common.css">
+<style>
+.form{display:grid;gap:16px;max-width:420px;margin:18px 0}
+.form input,.form select{width:100%}
+.radios{display:flex;flex-wrap:wrap;gap:8px}
+.radios label{display:flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:999px;padding:8px 16px;background:var(--card);cursor:pointer;font-size:15px;color:var(--ink)}
+.radios input{accent-color:var(--acc)}
+.blockEmo{font-size:clamp(40px,8vw,64px);font-weight:700;margin:24px 0;color:var(--acc)}
+.instr{white-space:pre-wrap}
+#sEnd h1{margin-top:18vh}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<section id="sLoad" class="center"><p class="mute" id="loadMsg" style="margin-top:20vh">読み込んでいます…</p></section>
+
+<section id="sInfo" class="hidden">
+  <h1>ロボットの動きの評価</h1>
+  <p>はじめに、以下の項目を入力してください。</p>
+  <div class="form">
+    <label class="f">参加者コード（実験者から伝えられたもの）<input type="text" id="pid" autocomplete="off" required></label>
+    <div><div class="mute" style="margin-bottom:6px">性別</div>
+      <div class="radios" id="gender">
+        <label><input type="radio" name="g" value="男性">男性</label>
+        <label><input type="radio" name="g" value="女性">女性</label>
+        <label><input type="radio" name="g" value="その他">その他</label>
+        <label><input type="radio" name="g" value="回答しない">回答しない</label>
+      </div></div>
+    <label class="f">年齢<input type="number" id="age" min="10" max="100" inputmode="numeric"></label>
+  </div>
+  <p class="err" id="infoErr"></p>
+  <button class="btn" id="infoNext">次へ</button>
+</section>
+
+<section id="sGuide" class="hidden">
+  <h1>課題の説明</h1>
+  <div class="panel"><p class="instr" id="instr"></p></div>
+  <p class="mute">回答は画面のボタンか、キーボードの 1〜7 でできます。各動きは少し見てからでないと回答できません。</p>
+  <button class="btn" id="guideNext">はじめる</button>
+</section>
+
+<section id="sBlock" class="hidden center">
+  <p class="mute" id="blkNo" style="margin-top:12vh"></p>
+  <p>次に評価する感情は</p>
+  <div class="blockEmo" id="blkEmo"></div>
+  <p>です。それぞれの動きが、この感情をどのくらい表しているかを答えてください。</p>
+  <button class="btn" id="blkGo" style="margin-top:12px">開始する</button>
+</section>
+
+<section id="sTrial" class="hidden">
+  <div class="top"><span id="tNo"></span><span></span></div>
+  <div class="prog" id="progWrap"><i id="pbar"></i></div>
+  <div class="stage"><canvas id="cvT"></canvas></div>
+  <div class="q">この動きは <b id="qEmo"></b> をどのくらい表していますか？</div>
+  <div class="likert" id="lk"></div>
+  <div class="ends"><span>1 まったく表していない</span><span>7 非常によく表している</span></div>
+</section>
+
+<section id="sEnd" class="hidden center">
+  <h1>おつかれさまでした</h1>
+  <p class="mute" id="sendMsg"></p>
+</section>
+</div>
+
+<script src="js/three.min.js"></script>
+<script src="config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/robots.js"></script>
+<script src="js/model.js"></script>
+<script>
+(async function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const {ROB,Player}=RB;
+const show=id=>['sLoad','sInfo','sGuide','sBlock','sTrial','sEnd'].forEach(s=>$(s).classList.toggle('hidden',s!==id));
+
+/* ---------- 送信キュー：失敗しても localStorage に残し、つながるまで再送する ---------- */
+const QK='emoexp_queue';
+const qGet=()=>{try{return JSON.parse(localStorage.getItem(QK)||'[]')}catch(e){return[]}};
+const qSet=q=>localStorage.setItem(QK,JSON.stringify(q));
+let flushing=false;
+function enqueue(p){const q=qGet();q.push(p);qSet(q);flush()}
+async function flush(){
+  if(flushing)return;flushing=true;
+  try{
+    let q=qGet();
+    while(q.length){
+      try{await API.submit(q[0])}catch(e){setTimeout(()=>{flushing=false;flush()},5000);updSend();return}
+      q=qGet();q.shift();qSet(q);
+    }
+  }finally{flushing=false;updSend()}
+}
+function updSend(){if(!$('sEnd').classList.contains('hidden'))$('sendMsg').textContent=qGet().length?'データを送信しています。この画面を閉じないでください。':''}
+flush(); // 前回送れなかったデータがあれば送る
+
+/* ---------- 設定の読み込み ---------- */
+const cid=new URLSearchParams(location.search).get('c')||'';
+let cfg;
+try{cfg=await API.getConfig(cid)}catch(e){$('loadMsg').textContent='実験設定を読み込めませんでした（'+e.message+'）。実験者に知らせてください。';return}
+const robot=cfg.robot,Rb=ROB[robot],D=Rb.P.length;
+const N=Math.max(6,Math.min(80,cfg.nTrials|0||30));
+const nExplore=Math.max(3,Math.min(N,Math.round(N*(cfg.exploreRatio??0.67))));
+const minMs=Math.max(0,(cfg.minViewSec??1.5)*1000);
+$('instr').textContent=cfg.instruction||'';
+$('progWrap').classList.toggle('hidden',cfg.showProgress===false);
+show('sInfo');
+
+/* ---------- 基礎情報 ---------- */
+const sid='S'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+let info=null,order=[];
+$('infoNext').onclick=()=>{
+  const pid=$('pid').value.trim(),g=(document.querySelector('input[name=g]:checked')||{}).value,age=$('age').value.trim();
+  if(!pid||!g||!age){$('infoErr').textContent='すべての項目を入力してください。';return}
+  if(!(+age>=10&&+age<=100)){$('infoErr').textContent='年齢を数字で入力してください。';return}
+  info={session_id:sid,participant:pid,gender:g,age:+age,config_id:cfg.id||'',condition:cfg.name||''};
+  order=cfg.order==='random'?MD.shuffle(cfg.emotions):cfg.emotions.slice();
+  enqueue({kind:'session',session:{...info,robot,emotion_order:order.join(' '),user_agent:navigator.userAgent}});
+  show('sGuide');
+};
+$('guideNext').onclick=()=>{blk=0;startBlock()};
+
+/* ---------- ブロック（感情ごと） ---------- */
+const player=Player($('cvT'));
+let blk=0,emo=null,trials=[],cur=0,tStart=0,lockTimer=null,running=false;
+function startBlock(){
+  emo=RB.emo(order[blk]);
+  $('blkNo').textContent=order.length>1?`${blk+1} / ${order.length}`:'';
+  $('blkEmo').textContent='「'+emo.ja+'」';
+  show('sBlock');
+}
+$('blkGo').onclick=()=>{
+  trials=MD.lhs(nExplore,D).map(x=>({x,phase:'explore'}));cur=0;
+  $('qEmo').textContent='「'+emo.ja+'」';show('sTrial');running=true;startTrial();
+};
+function startTrial(){
+  if(cur>=nExplore&&!trials[cur]){ // 後半：それまでの評価から推定した山の周辺を提示
+    const done=trials.filter(t=>t.r);const m=MD.fit(done),o=MD.optimum(done,m);
+    const sig=0.28-0.18*(cur-nExplore)/Math.max(1,N-nExplore-1);
+    trials.push({x:o.map(v=>MD.clip(v+MD.gauss()*sig)),phase:'refine'});
+  }
+  $('tNo').textContent=cfg.showProgress===false?'':`${cur+1} / ${N}`;
+  $('pbar').style.width=(cur/N*100)+'%';
+  player.show(robot,trials[cur].x);
+  const bs=$('lk').querySelectorAll('.lk');bs.forEach(b=>b.disabled=true);
+  clearTimeout(lockTimer);lockTimer=setTimeout(()=>bs.forEach(b=>b.disabled=false),minMs);
+  tStart=performance.now();
+}
+function answer(v){
+  if(!running)return;const bs=$('lk').querySelectorAll('.lk');if(bs[0].disabled)return;
+  trials[cur].r=v;trials[cur].rt=Math.round(performance.now()-tStart);cur++;
+  if(document.activeElement)document.activeElement.blur(); // 前の回答ボタンの強調が次の試行に残らないように
+  if(cur<N)startTrial();else endBlock();
+}
+$('lk').innerHTML=[1,2,3,4,5,6,7].map(n=>`<button class="lk" data-v="${n}">${n}</button>`).join('');
+$('lk').addEventListener('click',ev=>{const b=ev.target.closest('.lk');if(b)answer(+b.dataset.v)});
+document.addEventListener('keydown',ev=>{if(running&&/^[1-7]$/.test(ev.key))answer(+ev.key)});
+
+const pobj=x=>{const o={};Rb.P.forEach((d,i)=>o[d[0]]=+x[i].toFixed(4));return o};
+const pcols=x=>{const o={};Rb.P.forEach((d,i)=>o['p_'+d[0]]=+x[i].toFixed(4));return o};
+function endBlock(){
+  running=false;player.stop();
+  // 参加者には見せず、評価から「その人の〇〇らしい動き」を推定して保存だけする
+  const m=MD.fit(trials),gen=MD.optimum(trials,m);
+  const best=[...trials].sort((a,b)=>b.r-a.r||a.rt-b.rt)[0];
+  const base={...info,robot,emotion:emo.k,block:blk+1};
+  enqueue({kind:'block',
+    trials:trials.map((t,i)=>({...base,trial:i+1,phase:t.phase,rating:t.r,rt_ms:t.rt,params_json:JSON.stringify(pobj(t.x)),...pcols(t.x)})),
+    generated:{...base,n_trials:N,mean_rating:+(trials.reduce((s,t)=>s+t.r,0)/N).toFixed(3),best_rating:best.r,
+      predicted:+Math.min(7,Math.max(1,m.pred(gen))).toFixed(3),r2:+m.r2.toFixed(3),
+      params_json:JSON.stringify(pobj(gen)),best_params_json:JSON.stringify(pobj(best.x)),...pcols(gen)}});
+  blk++;
+  if(blk<order.length)startBlock();else{show('sEnd');updSend()}
+}
+window.addEventListener('beforeunload',e=>{if(running||qGet().length){e.preventDefault();e.returnValue=''}});
+})();
+</script>
+</body>
+</html>

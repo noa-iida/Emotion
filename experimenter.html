@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>実験者用：ロボットの感情の動き実験</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="css/common.css">
+<style>
+.bar0{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;justify-content:space-between;margin-bottom:8px}
+.badge{display:inline-block;font-size:13px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mute)}
+.badge.on{border-color:var(--ok);color:var(--ok)}
+.tabs{margin:10px 0 4px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:820px){.grid2,.grid3{grid-template-columns:1fr}}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:inherit;font-size:16px;min-height:48px;padding:0 16px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;cursor:pointer;display:flex;align-items:center;gap:8px}
+.chip[aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 0 0 2px var(--c)}
+.chip .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--c);color:#fff;font-size:12px;font-weight:700}
+.chip[aria-pressed=false] .n{display:none}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-top:6px}
+.fields input,.fields select{width:100%}
+.chk{display:flex;align-items:center;gap:8px;font-size:15px}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+.url{font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;word-break:break-all;flex:1}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mute);font-weight:500}
+.scroll{overflow-x:auto}
+tr.pick{cursor:pointer}tr.pick:hover td{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+tr.sel td{background:color-mix(in srgb,var(--acc) 16%,transparent)}
+.sum td.c{text-align:center}
+.sum button{font:inherit;font-size:14px;font-weight:700;min-width:44px;min-height:34px;border-radius:8px;border:1.5px solid var(--acc);background:transparent;color:var(--acc);cursor:pointer}
+.sum button[aria-pressed=true]{background:var(--acc);color:#fff}
+.sum .z{color:var(--line)}
+.cap{font-size:14px;color:var(--mute);margin:8px 2px 0}
+.stage.sq{aspect-ratio:1/1;max-height:none}
+.prof{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:2px 12px;align-items:center;font-size:14px}
+.prof svg{width:100%;height:30px;overflow:visible}
+.prof .lo{grid-column:2;display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin:-6px 0 4px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin:8px 0}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.list{display:grid;gap:8px}
+.cfgi{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px}
+.cfgi b{font-size:15px}
+</style>
+</head>
+<body>
+<div class="wrap wide">
+  <div class="bar0">
+    <div><h1 style="margin:0">実験者用ページ</h1><span class="badge" id="conn"></span></div>
+    <div class="row">
+      <label class="f">管理キー<input type="password" id="key" autocomplete="off" placeholder="スクリプト プロパティの ADMIN_KEY"></label>
+      <button class="btn ghost sm" id="keyChk">確認</button><span class="mute" id="keyMsg"></span>
+    </div>
+  </div>
+  <div class="segs tabs" role="tablist"><button class="seg" data-t="cfg" aria-pressed="true">実験設定</button><button class="seg" data-t="data" aria-pressed="false">データを見る</button></div>
+
+<!-- ================= 実験設定 ================= -->
+<section id="tCfg">
+  <div class="panel">
+    <h2>1. ロボット</h2>
+    <div class="segs" id="robSeg"></div>
+    <div class="grid2" style="margin-top:12px">
+      <div class="stage"><canvas id="cvPrev"></canvas></div>
+      <p class="mute" id="robDesc"></p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>2. 扱う感情と順番</h2>
+    <p class="mute">押した順に番号がつきます。「固定」のときはこの番号の順に、全員が同じ順で行います。</p>
+    <div class="chips" id="emoChips"></div>
+    <div class="row" style="margin-top:14px">
+      <span class="mute">提示順</span>
+      <div class="segs" id="orderSeg"><button class="seg" data-o="fixed" aria-pressed="true">固定（番号の順）</button><button class="seg" data-o="random" aria-pressed="false">参加者ごとにランダム</button></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>3. 課題の長さ・提示</h2>
+    <div class="fields">
+      <label class="f">条件名（データに記録）<input type="text" id="cName" placeholder="例：本実験A"></label>
+      <label class="f">1感情あたりの試行数<input type="number" id="cN" value="30" min="6" max="80"></label>
+      <label class="f">前半（探索）の割合 %<input type="number" id="cEx" value="67" min="20" max="100"></label>
+      <label class="f">回答できるまでの最低提示時間（秒）<input type="number" id="cMin" value="1.5" min="0" max="20" step="0.5"></label>
+    </div>
+    <label class="chk" style="margin-top:14px"><input type="checkbox" id="cProg" checked>試行番号と進み具合のバーを参加者に見せる</label>
+    <p class="mute" style="margin-top:10px">前半は動きの空間を均等に探索（ラテン超方格）、後半はそれまでの評価から推定した「らしさの山」の周辺を提示します。100% にすると全試行が均等探索になります。</p>
+    <p id="est" style="margin-top:6px"></p>
+  </div>
+
+  <div class="panel">
+    <h2>4. 参加者への説明文</h2>
+    <textarea id="cInstr" style="min-height:140px"></textarea>
+  </div>
+
+  <div class="row"><button class="btn" id="save">この設定を保存して有効にする</button><span id="saveMsg"></span></div>
+  <div class="panel hidden" id="urlBox">
+    <h2>参加者に案内するURL</h2>
+    <p class="mute">「この設定に固定」は、あとで別の設定を保存しても変わりません。「常に最新」は、最後に保存した設定を使います。</p>
+    <h3>この設定に固定</h3><div class="row"><span class="url" id="urlFix"></span><button class="btn ghost sm" data-copy="urlFix">コピー</button></div>
+    <h3>常に最新の設定</h3><div class="row"><span class="url" id="urlLatest"></span><button class="btn ghost sm" data-copy="urlLatest">コピー</button></div>
+  </div>
+
+  <div class="panel">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">保存済みの設定</h2><button class="btn ghost sm" id="cfgReload">読み込む</button></div>
+    <p class="mute" style="margin-top:8px">「フォームに読み込む」で内容を編集し、保存し直すと新しい設定として記録されます（いちばん新しいものが「常に最新」になります）。</p>
+    <div class="list" id="cfgList"></div>
+  </div>
+</section>
+
+<!-- ================= データを見る ================= -->
+<section id="tData" class="hidden">
+  <div class="panel">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">集まったデータ</h2><button class="btn ghost sm" id="dReload">更新</button></div>
+    <p class="mute" style="margin-top:8px">数字は、その組み合わせで課題を終えた参加者の数です。データのあるところだけ押せます。</p>
+    <div class="scroll"><table class="sum" id="sumTbl"></table></div>
+    <p class="mute" id="sumMsg" style="margin-top:8px"></p>
+  </div>
+
+  <div id="view" class="hidden">
+    <h2 id="vTitle" style="margin-top:22px"></h2>
+    <div class="grid3">
+      <div><div class="stage sq"><canvas id="cvAvg"></canvas></div><div class="cap"><b>全員の平均</b>：参加者ごとに推定した動きのパラメータを平均したもの</div></div>
+      <div><div class="stage sq"><canvas id="cvPool"></canvas></div><div class="cap"><b>全試行から推定</b>：全員の評価をまとめて回帰し、予測評価が最大になる動き（予測 <b id="poolPred">–</b> / 7）</div></div>
+      <div><div class="stage sq"><canvas id="cvInd"></canvas></div><div class="cap" id="indCap">下の表から参加者を選ぶと、その人が思う動きを再生します</div>
+        <div class="segs hidden" id="indSeg" style="margin-top:8px"><button class="seg" data-k="gen" aria-pressed="true">推定した動き</button><button class="seg" data-k="best" aria-pressed="false">最高評価の提示刺激</button></div></div>
+    </div>
+
+    <div class="panel">
+      <h2>パラメータの分布</h2>
+      <div class="leg"><span><i style="background:var(--mute);opacity:.5"></i>各参加者</span><span><i style="background:var(--acc)"></i>平均</span><span><i style="background:#d98a12"></i>全試行から推定</span><span><i style="background:#c8402c;border-radius:2px"></i>選んだ参加者</span></div>
+      <div class="prof" id="prof"></div>
+    </div>
+
+    <div class="panel">
+      <h2>参加者</h2>
+      <div class="scroll"><table id="pTbl"></table></div>
+      <div class="row" style="margin-top:14px">
+        <button class="btn ghost sm" id="dlGen">推定した動き（CSV）</button>
+        <button class="btn ghost sm" id="dlTr">全試行（CSV）</button>
+        <button class="btn ghost sm" id="dlMot">選んだ参加者のモーション（CSV）</button>
+      </div>
+    </div>
+  </div>
+</section>
+</div>
+
+<script src="js/three.min.js"></script>
+<script src="config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/robots.js"></script>
+<script src="js/model.js"></script>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const {ROB,EMO,Player}=RB;
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const press=(root,sel,attr,val)=>root.querySelectorAll(sel).forEach(b=>b.setAttribute('aria-pressed',b.dataset[attr]===val));
+
+/* ---------- 接続と管理キー ---------- */
+$('conn').textContent=API.demo()?'デモモード（このブラウザ内に保存）':'スプレッドシートに接続';
+$('conn').classList.toggle('on',!API.demo());
+$('key').value=localStorage.getItem('emoexp_key')||'';
+const key=()=>$('key').value;
+$('key').addEventListener('change',()=>localStorage.setItem('emoexp_key',key()));
+$('keyChk').onclick=async()=>{localStorage.setItem('emoexp_key',key());$('keyMsg').textContent='確認中…';
+  try{await API.checkKey(key());$('keyMsg').textContent='OK';loadConfigs();loadSummary()}catch(e){$('keyMsg').textContent=e.message}};
+
+/* ---------- タブ ---------- */
+document.querySelectorAll('.tabs .seg').forEach(b=>b.onclick=()=>{press(document,'.tabs .seg','t',b.dataset.t);
+  $('tCfg').classList.toggle('hidden',b.dataset.t!=='cfg');$('tData').classList.toggle('hidden',b.dataset.t!=='data');
+  if(b.dataset.t==='data'&&!sumLoaded)loadSummary()});
+
+/* ================= 実験設定 ================= */
+const DEFAULT_INSTR='これから、ロボットのさまざまな動きが1つずつ表示されます。\nそれぞれの動きが、指定された感情をどのくらい表しているかを、1（まったく表していない）〜7（非常によく表している）の7段階で答えてください。\n正解はありません。直感で答えてください。';
+const form={robot:'kurumi',emotions:['anger'],order:'fixed'};
+const prev=Player($('cvPrev'),{orbit:true});
+$('robSeg').innerHTML=Object.entries(ROB).map(([k,r])=>`<button class="seg" data-r="${k}">${r.name}</button>`).join('');
+$('robSeg').onclick=e=>{const b=e.target.closest('.seg');if(b){form.robot=b.dataset.r;renderForm()}};
+$('emoChips').innerHTML=EMO.map(e=>`<button class="chip" style="--c:${e.c}" data-k="${e.k}" aria-pressed="false"><span class="n"></span>${e.ja}<span class="mute">${e.en}</span></button>`).join('');
+$('emoChips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const k=b.dataset.k,i=form.emotions.indexOf(k);
+  if(i>=0)form.emotions.splice(i,1);else form.emotions.push(k);renderForm()};
+$('orderSeg').onclick=e=>{const b=e.target.closest('.seg');if(b){form.order=b.dataset.o;renderForm()}};
+['cN','cEx','cMin','cProg'].forEach(id=>$(id).addEventListener('input',renderEst));
+$('cInstr').value=DEFAULT_INSTR;
+function renderForm(){
+  press($('robSeg'),'.seg','r',form.robot);
+  if(prev.robot!==form.robot)prev.show(form.robot,ROB[form.robot].demo);
+  $('robDesc').textContent=ROB[form.robot].desc+`（動きのパラメータ ${ROB[form.robot].P.length} 個）`;
+  $('emoChips').querySelectorAll('.chip').forEach(b=>{const i=form.emotions.indexOf(b.dataset.k);b.setAttribute('aria-pressed',i>=0);b.querySelector('.n').textContent=i+1});
+  press($('orderSeg'),'.seg','o',form.order);
+  renderEst();
+}
+function readForm(){
+  return {name:$('cName').value.trim(),robot:form.robot,emotions:form.emotions.slice(),order:form.order,
+    nTrials:Math.max(6,Math.min(80,+$('cN').value||30)),exploreRatio:Math.max(0.2,Math.min(1,(+$('cEx').value||67)/100)),
+    minViewSec:Math.max(0,+$('cMin').value||0),showProgress:$('cProg').checked,instruction:$('cInstr').value};
+}
+function renderEst(){
+  const c=readForm(),n=c.nTrials*c.emotions.length,sec=n*(Math.max(c.minViewSec,1)+2.5);
+  $('est').innerHTML=c.emotions.length?`合計 <b>${n}</b> 試行（${c.emotions.length}感情 × ${c.nTrials}試行、うち探索 ${Math.round(c.nTrials*c.exploreRatio)}）。目安の所要時間は約 <b>${Math.ceil(sec/60)}</b> 分です。`:'<span class="err">感情を1つ以上選んでください。</span>';
+}
+function fillForm(c){
+  form.robot=c.robot;form.emotions=c.emotions.slice();form.order=c.order||'fixed';
+  $('cName').value=c.name||'';$('cN').value=c.nTrials;$('cEx').value=Math.round((c.exploreRatio??0.67)*100);
+  $('cMin').value=c.minViewSec??1.5;$('cProg').checked=c.showProgress!==false;$('cInstr').value=c.instruction||'';renderForm();
+}
+const base=()=>location.href.replace(/[^/]*([?#].*)?$/,'');
+function showUrls(id){$('urlBox').classList.remove('hidden');$('urlFix').textContent=base()+'subject.html?c='+encodeURIComponent(id);$('urlLatest').textContent=base()+'subject.html'}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;try{await navigator.clipboard.writeText($(b.dataset.copy).textContent);b.textContent='コピーしました';setTimeout(()=>b.textContent='コピー',1500)}catch(_){}});
+$('save').onclick=async()=>{
+  const c=readForm();if(!c.emotions.length){$('saveMsg').innerHTML='<span class="err">感情を選んでください</span>';return}
+  $('save').disabled=true;$('saveMsg').textContent='保存中…';
+  try{const r=await API.saveConfig(key(),c);$('saveMsg').textContent=`保存しました（設定ID ${r.id}）`;showUrls(r.id);loadConfigs()}
+  catch(e){$('saveMsg').innerHTML=`<span class="err">保存できませんでした：${esc(e.message)}</span>`}
+  $('save').disabled=false;
+};
+let cfgs=[];
+async function loadConfigs(){
+  $('cfgList').innerHTML='<span class="mute">読み込み中…</span>';
+  try{cfgs=await API.listConfigs(key())}catch(e){$('cfgList').innerHTML=`<span class="mute">${esc(e.message)}</span>`;return}
+  $('cfgList').innerHTML=cfgs.length?cfgs.map((r,i)=>{const c=r.config;return `<div class="cfgi"><b>${esc(c.name||'（名前なし）')}</b>${i===0?'<span class="badge on">常に最新</span>':''}
+    <span>${esc(ROB[c.robot]?.name||c.robot)}</span><span>${c.emotions.map(k=>RB.emo(k)?.ja||k).join('・')}（${c.order==='random'?'ランダム':'固定'}）</span>
+    <span>${c.nTrials}試行</span><span class="mute">${esc(c.id)}・${esc((r.savedAt||'').slice(0,16).replace('T',' '))}</span>
+    <span style="flex:1"></span><button class="btn ghost sm" data-load="${i}">フォームに読み込む</button><button class="btn ghost sm" data-url="${i}">URLを表示</button></div>`}).join(''):'<span class="mute">まだ保存された設定はありません。</span>';
+}
+$('cfgList').onclick=e=>{const l=e.target.closest('[data-load]'),u=e.target.closest('[data-url]');
+  if(l){fillForm(cfgs[+l.dataset.load].config);scrollTo({top:0,behavior:'smooth'})}
+  if(u){showUrls(cfgs[+u.dataset.url].config.id);$('urlBox').scrollIntoView({behavior:'smooth'})}};
+$('cfgReload').onclick=loadConfigs;
+renderForm();
+API.getConfig('').then(fillForm).catch(()=>{});
+loadConfigs();
+
+/* ================= データを見る ================= */
+const pAvg=Player($('cvAvg'),{orbit:true}),pPool=Player($('cvPool'),{orbit:true}),pInd=Player($('cvInd'),{orbit:true});
+let sumLoaded=false,sel=null,gen=[],trs=[],avgX=null,poolX=null,indI=-1,indK='gen';
+async function loadSummary(){
+  $('sumMsg').textContent='読み込み中…';
+  let r;try{r=await API.query(key(),{type:'summary'})}catch(e){$('sumMsg').textContent=e.message;return}
+  sumLoaded=true;const m=r.summary||{};
+  const robs=Object.keys(ROB).filter(k=>EMO.some(e=>m[k+'|'+e.k]));
+  $('sumTbl').innerHTML=robs.length?`<tr><th></th>${EMO.map(e=>`<th class="c" style="text-align:center">${e.ja}</th>`).join('')}</tr>`+
+    robs.map(k=>`<tr><th>${ROB[k].name}</th>${EMO.map(e=>{const n=m[k+'|'+e.k];return `<td class="c">${n?`<button data-r="${k}" data-e="${e.k}" aria-pressed="${sel&&sel.r===k&&sel.e===e.k}">${n}</button>`:'<span class="z">–</span>'}</td>`}).join('')}</tr>`).join(''):'';
+  $('sumMsg').textContent=robs.length?`基礎情報を入力した参加者：${r.sessions??'–'} 人`:'まだデータがありません。';
+  if(sel&&m[sel.r+'|'+sel.e])openCell(sel.r,sel.e);
+}
+$('dReload').onclick=loadSummary;
+$('sumTbl').onclick=e=>{const b=e.target.closest('button');if(b)openCell(b.dataset.r,b.dataset.e)};
+const vec=(robot,js)=>{let o={};try{o=typeof js==='string'?JSON.parse(js):(js||{})}catch(_){}return ROB[robot].P.map(d=>MD.clip(+(o[d[0]]??0.5)))};
+async function openCell(r,e){
+  sel={r,e};$('sumTbl').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.r===r&&b.dataset.e===e));
+  $('view').classList.remove('hidden');$('vTitle').textContent=`${ROB[r].name} ×「${RB.emo(e).ja}」 読み込み中…`;
+  try{[gen,trs]=await Promise.all([API.query(key(),{type:'generated',robot:r,emotion:e}),API.query(key(),{type:'trials',robot:r,emotion:e})]).then(a=>a.map(x=>x.rows))}
+  catch(err){$('vTitle').textContent=err.message;return}
+  gen.forEach(g=>{g.x=vec(r,g.params_json);g.bx=vec(r,g.best_params_json)});
+  const D=ROB[r].P.length;
+  avgX=[...Array(D)].map((_,i)=>gen.reduce((s,g)=>s+g.x[i],0)/gen.length);
+  const data=trs.map(t=>({x:vec(r,t.params_json),r:+t.rating})).filter(d=>d.r>=1);
+  let pm=null;poolX=null;if(data.length>=6){pm=MD.fit(data);poolX=MD.optimum(data,pm)}
+  $('poolPred').textContent=pm?Math.min(7,Math.max(1,pm.pred(poolX))).toFixed(1):'–';
+  $('vTitle').textContent=`${ROB[r].name} ×「${RB.emo(e).ja}」　参加者 ${gen.length} 人・試行 ${data.length}`;
+  pAvg.show(r,avgX);if(poolX)pPool.show(r,poolX);else pPool.stop();
+  indI=-1;pInd.stop();$('indSeg').classList.add('hidden');$('indCap').textContent='下の表から参加者を選ぶと、その人が思う動きを再生します';
+  renderTable();renderProfile();
+}
+function renderTable(){
+  $('pTbl').innerHTML='<tr><th>参加者コード</th><th>性別</th><th>年齢</th><th>条件</th><th>平均評価</th><th>最高評価</th><th>予測評価</th><th>R²</th><th>日時</th></tr>'+
+    gen.map((g,i)=>`<tr class="pick${i===indI?' sel':''}" data-i="${i}" tabindex="0"><td><b>${esc(g.participant)}</b></td><td>${esc(g.gender)}</td><td>${esc(g.age)}</td><td>${esc(g.condition)}</td><td>${(+g.mean_rating).toFixed(2)}</td><td>${esc(g.best_rating)}</td><td>${(+g.predicted).toFixed(1)}</td><td>${(+g.r2).toFixed(2)}</td><td class="mute">${esc(String(g.timestamp||'').slice(0,16).replace('T',' '))}</td></tr>`).join('');
+}
+const pickRow=e=>{const t=e.target.closest('tr.pick');if(!t)return;indI=+t.dataset.i;playInd();renderTable();renderProfile()};
+$('pTbl').onclick=pickRow;$('pTbl').onkeydown=e=>{if(e.key==='Enter')pickRow(e)};
+$('indSeg').onclick=e=>{const b=e.target.closest('.seg');if(b){indK=b.dataset.k;playInd()}};
+function playInd(){const g=gen[indI];if(!g)return;press($('indSeg'),'.seg','k',indK);$('indSeg').classList.remove('hidden');
+  pInd.show(sel.r,indK==='gen'?g.x:g.bx);
+  $('indCap').innerHTML=indK==='gen'?`<b>${esc(g.participant)}</b> が思う「${RB.emo(sel.e).ja}」（その人の評価から推定、予測 ${(+g.predicted).toFixed(1)}）`:`<b>${esc(g.participant)}</b> が最も高く評価した提示刺激（評価 ${esc(g.best_rating)}）`}
+function renderProfile(){
+  const P=ROB[sel.r].P,W=100,ind=gen[indI];
+  $('prof').innerHTML=P.map((d,i)=>{
+    const dots=gen.map(g=>`<circle cx="${g.x[i]*W}%" cy="15" r="4" fill="var(--mute)" fill-opacity=".45"/>`).join('');
+    const mk=(v,c)=>v==null?'':`<line x1="${v*W}%" x2="${v*W}%" y1="3" y2="27" stroke="${c}" stroke-width="3"/>`;
+    return `<span>${d[1]}</span><svg><line x1="0" x2="100%" y1="15" y2="15" stroke="var(--line)" stroke-width="2"/>${dots}${mk(avgX[i],'var(--acc)')}${poolX?mk(poolX[i],'#d98a12'):''}${ind?`<circle cx="${ind.x[i]*W}%" cy="15" r="6" fill="#c8402c"/>`:''}</svg><span class="lo"><span>${d[2]}</span><span>${d[3]}</span></span>`}).join('');
+}
+function dl(name,rows){const txt='﻿'+rows.map(r=>r.map(v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+const P0=()=>ROB[sel.r].P.map(d=>d[0]);
+$('dlGen').onclick=()=>{if(!sel)return;dl(`generated_${sel.r}_${sel.e}.csv`,[['participant','gender','age','condition','mean_rating','best_rating','predicted','r2','timestamp',...P0()],...gen.map(g=>[g.participant,g.gender,g.age,g.condition,g.mean_rating,g.best_rating,g.predicted,g.r2,g.timestamp,...g.x.map(v=>v.toFixed(4))])])};
+$('dlTr').onclick=()=>{if(!sel)return;dl(`trials_${sel.r}_${sel.e}.csv`,[['participant','gender','age','condition','block','trial','phase','rating','rt_ms',...P0()],...trs.map(t=>[t.participant,t.gender,t.age,t.condition,t.block,t.trial,t.phase,t.rating,t.rt_ms,...vec(sel.r,t.params_json).map(v=>v.toFixed(4))])])};
+$('dlMot').onclick=()=>{const g=gen[indI];if(!g){alert('参加者を選んでください');return}dl(`motion_${g.participant}_${sel.r}_${sel.e}.csv`,[ROB[sel.r].cols,...RB.trajectory(sel.r,indK==='gen'?g.x:g.bx)])};
+})();
+</script>
+</body>
+</html>
